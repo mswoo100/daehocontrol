@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>대호교통 기사 배차 현황</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="대호교통 배차">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3448/3448339.png">
+
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #0d6efd;
+            --pink-color: #d63384;
+            --dark-border: #1a252f;
+            --excel-color: #107c41;
+            --validate-color: #fd7e14;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 5px;
+            background-color: #f4f6f9;
+            color: #212529;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+            box-sizing: border-box;
+        }
+
+        .header-title-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 800;
+            color: #1a252f;
+            white-space: nowrap;
+            letter-spacing: -0.5px;
+        }
+
+        .title-brand {
+            color: #0d6efd;
+            font-weight: 900;
+            margin-right: 4px;
+        }
+
+        .date-select {
+            font-size: 14px;
+            font-weight: bold;
+            padding: 4px 6px;
+            border-radius: 6px;
+            border: 2px solid var(--primary-color);
+            background-color: #ffffff;
+            color: var(--primary-color);
+            cursor: pointer;
+            outline: none;
+        }
+
+        .top-controls {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .file-upload-label {
+            background-color: #6c757d;
+            color: white;
+            padding: 6px 10px;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        #txtFileInput { display: none; }
+
+        .btn-group {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .btn {
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .btn-validate { background-color: var(--validate-color); }
+        .btn-img { background-color: #198754; }
+        .btn-excel { background-color: var(--excel-color); }
+
+        .week-section {
+            margin-bottom: 20px;
+            background: #ffffff;
+            border-radius: 8px;
+            border: 1px solid #ced4da;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .week-header {
+            background-color: #1a252f;
+            color: #ffffff;
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table {
+            width: 100%;
+            min-width: 650px;
+            border-collapse: collapse;
+            font-size: 11px;
+            text-align: center;
+            white-space: nowrap;
+            table-layout: fixed;
+        }
+
+        th, td {
+            border: 1px solid #dee2e6;
+            padding: 4px 1px;
+            vertical-align: middle;
+            white-space: nowrap;
+            box-sizing: border-box;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        th {
+            background-color: #f1f3f5;
+            font-weight: bold;
+            padding: 5px 1px;
+        }
+
+        .day-end {
+            border-right: 2px solid var(--dark-border) !important;
+        }
+
+        th.sun { color: #dc3545; background-color: #ffe8e8; }
+        th.sat { color: #0d6efd; background-color: #e8f0fe; }
+
+        .sub-header {
+            font-size: 10px;
+            color: #495057;
+            background-color: #f8f9fa;
+        }
+
+        .bus-header {
+            background-color: #e9ecef;
+            font-weight: bold;
+            width: 55px !important;
+            min-width: 55px !important;
+            max-width: 55px !important;
+            border-right: 2px solid var(--dark-border) !important;
+            white-space: nowrap;
+        }
+
+        .empty-header {
+            background-color: #e9ecef;
+            color: #adb5bd;
+        }
+        .empty-cell {
+            background-color: #f8f9fa !important;
+        }
+
+        .spare-driver {
+            background-color: #ffffff !important;
+            color: var(--pink-color) !important;
+            font-weight: 800 !important;
+        }
+
+        .bus-off-cell {
+            background-color: #f8f9fa !important;
+            color: #adb5bd !important;
+            font-style: italic;
+            font-size: 10px;
+        }
+
+        .off-driver {
+            color: var(--primary-color) !important;
+            font-weight: bold;
+            display: inline-block;
+        }
+
+        .off-summary-row {
+            background-color: #f1f8ff;
+            font-weight: 600;
+        }
+
+        .off-summary-cell {
+            color: var(--primary-color);
+            font-size: 9.5px;
+            line-height: 1.1;
+            vertical-align: middle;
+            padding: 3px 1px;
+            white-space: normal;
+            word-break: break-all;
+        }
+
+        .stats-section {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 2px dashed #ced4da;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .stat-card strong {
+            display: block;
+            margin-bottom: 2px;
+            color: #343a40;
+            font-size: 13px;
+        }
+
+        .info-box {
+            background-color: #e7f3ff;
+            border-left: 4px solid var(--primary-color);
+            padding: 10px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        @media print {
+            body { background: #fff; margin: 0; }
+            .container { box-shadow: none; padding: 0; max-width: 100%; }
+            .top-controls { display: none; }
+            .info-box { display: none; }
+            .week-section { page-break-inside: avoid; margin-bottom: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="captureArea">
+    <div class="header-title-box">
+        <div class="title-group">
+            <select id="yearSelect" class="date-select" style="display:none;" onchange="generateSchedule()"></select>
+            <select id="monthSelect" class="date-select" onchange="generateSchedule()"></select>
+            <h1 id="mainTitle"><span class="title-brand">대호교통</span> 월 기사 배차 현황</h1>
+        </div>
+        <div class="top-controls">
+            <label class="file-upload-label" for="txtFileInput">📂 파일</label>
+            <input type="file" id="txtFileInput" accept=".txt" onchange="loadTextFile(event)">
+            <div class="btn-group">
+                <button class="btn btn-validate" onclick="validateAndAlertSchedule()">🔍 검정</button>
+                <button class="btn btn-img" onclick="saveAsImage()">📷 이미지</button>
+                <button class="btn btn-excel" onclick="saveAsExcel()">📊 엑셀</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="info-box" id="infoBox" style="display:none;">
+        ✅ 파일 로드 완료: <span id="fileStatus"></span>
+    </div>
+
+    <div id="weeklyScheduleContainer"></div>
+
+    <div class="stats-section">
+        <h3 style="margin:0 0 8px 0; font-size:15px;">📊 개인별 월간 근무/휴무 통계</h3>
+        <div id="statsGrid" class="stats-grid"></div>
+    </div>
+</div>
+
+<script>
+    let buses = [];
+    let spares = [];
+    let allMainDrivers = [];
+    let dailyOffData = {};
+
+    let currentScheduleWeeks = [];
+    let currentDriverOffCounts = {};
+
+    window.onload = function() {
+        const today = new Date();
+        const currentYear = today.getFullYear();
+        const currentMonth = today.getMonth() + 1;
+
+        const yearSelect = document.getElementById('yearSelect');
+        for (let y = currentYear - 1; y <= currentYear + 2; y++) {
+            const opt = document.createElement('option');
+            opt.value = y;
+            opt.textContent = y + '년';
+            if (y === currentYear) opt.selected = true;
+            yearSelect.appendChild(opt);
+        }
+
+        const monthSelect = document.getElementById('monthSelect');
+        for (let m = 1; m <= 12; m++) {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m + '월';
+            if (m === currentMonth) opt.selected = true;
+            monthSelect.appendChild(opt);
+        }
+
+        const cacheVersion = 'v11_holiday_check';
+        if (localStorage.getItem('daehoCacheVer') !== cacheVersion) {
+            localStorage.removeItem('daehoTextContent');
+            localStorage.setItem('daehoCacheVer', cacheVersion);
+        }
+
+        const savedContent = localStorage.getItem('daehoTextContent');
+        if (savedContent) {
+            parseAndInitData(savedContent);
+            if (buses.length > 0) {
+                generateSchedule();
+            }
+        }
+    };
+
+    function decodeTextBuffer(arrayBuffer) {
+        try {
+            const decoderUtf8 = new TextDecoder('utf-8', { fatal: true });
+            return decoderUtf8.decode(arrayBuffer);
+        } catch (e) {
+            const decoderEucKr = new TextDecoder('euc-kr');
+            return decoderEucKr.decode(arrayBuffer);
+        }
+    }
+
+    function loadTextFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const arrayBuffer = e.target.result;
+            let content = decodeTextBuffer(arrayBuffer);
+            content = content.replace(/배봉군/g, '배봉균');
+
+            localStorage.setItem('daehoTextContent', content);
+            parseAndInitData(content);
+            
+            if (buses.length === 0) {
+                alert('파일을 읽었으나 버스 및 기사 데이터를 찾지 못했습니다.');
+                return;
+            }
+
+            generateSchedule();
+            
+            document.getElementById('infoBox').style.display = 'block';
+            document.getElementById('fileStatus').textContent = 
+                `기사 ${allMainDrivers.length}명, 버스 ${buses.length}대, 스페어 ${spares.length}명`;
+            
+            validateAndAlertSchedule();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function parseAndInitData(content) {
+        const lines = content.split(/\r?\n/);
+        let currentSection = '';
+        
+        buses = [];
+        spares = [];
+        dailyOffData = {};
+
+        for (let i = 0; i < lines.length; i++) {
+            let trimmed = lines[i].trim();
+            if (!trimmed) continue;
+
+            if (trimmed.includes('버스정보') || trimmed.includes('버스 정보')) {
+                currentSection = 'buses';
+                continue;
+            }
+            if (trimmed.includes('스페어') || trimmed.includes('예비')) {
+                currentSection = 'spares';
+                continue;
+            }
+            if (trimmed.includes('휴무') || trimmed.includes('휴일자')) {
+                currentSection = 'offdays';
+                continue;
+            }
+
+            if (currentSection === 'buses') {
+                if (trimmed.includes('-')) {
+                    let parts = trimmed.split('-');
+                    if (parts.length >= 2) {
+                        let no = parts[0].trim();
+                        let drvs = parts[1].split(',').map(d => d.trim().replace(/배봉군/g, '배봉균'));
+                        if (drvs.length >= 2) {
+                            buses.push({ no: no, drivers: [drvs[0], drvs[1]] });
+                        }
+                    }
+                }
+            } else if (currentSection === 'spares') {
+                if (trimmed && !trimmed.includes('구분') && !trimmed.includes('본직원')) {
+                    spares.push(trimmed.replace(/배봉군/g, '배봉균'));
+                }
+            } else if (currentSection === 'offdays') {
+                const dateMatch = trimmed.match(/^(\d{2}[-\.]\d{2}[-\.]\d{2})/) || trimmed.match(/^(\d{1,2}[-\.]\d{1,2})/);
+                if (dateMatch) {
+                    let datePart = dateMatch[1];
+                    let namesPart = trimmed.substring(datePart.length).replace(/^[:\s\-]+/, '').trim();
+                    let names = namesPart.split(',').map(n => n.trim().replace(/배봉군/g, '배봉균')).filter(n => n);
+                    if (datePart && names.length > 0) {
+                        dailyOffData[dateKeyNormalizer(datePart)] = names;
+                    }
+                }
+            }
+        }
+
+        allMainDrivers = [];
+        buses.forEach(b => {
+            allMainDrivers.push({ name: b.drivers[0], bus: b.no });
+            allMainDrivers.push({ name: b.drivers[1], bus: b.no });
+        });
+    }
+
+    function dateKeyNormalizer(str) {
+        return str.replace(/[^0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    }
+
+    function validateAndAlertSchedule() {
+        if (buses.length === 0) return;
+
+        const year = parseInt(document.getElementById('yearSelect').value);
+        const month = parseInt(document.getElementById('monthSelect').value);
+        const lastDay = new Date(year, month, 0).getDate();
+
+        const allValidDriverNames = new Set(allMainDrivers.map(d => d.name));
+        let errorMessages = [];
+
+        // 연도별 명절 당일(구정/추석) 양력 날짜 정의
+        const holidayMap = {
+            2026: ['2026-02-17', '2026-09-25'],
+            2027: ['2027-02-06', '2027-09-15'],
+        };
+        const specialHolidays = holidayMap[year] || [];
+
+        for (let day = 1; day <= lastDay; day++) {
+            const dateObj = new Date(year, month - 1, day);
+            const dayOfWeek = dateObj.getDay();
+            const dateStr = `${month}월 ${day}일`;
+
+            const padM = String(month).padStart(2, '0');
+            const padD = String(day).padStart(2, '0');
+            const fullDateStr = `${year}-${padM}-${padD}`;
+
+            const k1 = `${year}-${padM}-${padD}`;
+            const k2 = `${String(year).slice(-2)}-${padM}-${padD}`;
+            const k3 = `${year}-${month}-${day}`;
+            const k4 = `${month}-${day}`;
+            
+            let todayOffList = dailyOffData[dateKeyNormalizer(k1)] || 
+                               dailyOffData[dateKeyNormalizer(k2)] ||
+                               dailyOffData[dateKeyNormalizer(k3)] || 
+                               dailyOffData[dateKeyNormalizer(k4)] || 
+                               [];
+
+            todayOffList.forEach(name => {
+                if (!allValidDriverNames.has(name) && !spares.includes(name)) {
+                    errorMessages.push(`[등록되지 않은 휴무자] ${dateStr}: '${name}'`);
+                }
+            });
+
+            const shiftSwaps = [false, true, false, true];
+            const weekNum = Math.floor((day - 1) / 7);
+            const shiftSwap = shiftSwaps[weekNum % shiftSwaps.length];
+            const restingDriverNames = new Set(todayOffList);
+
+            let busOffCount = 0;
+            buses.forEach(b => {
+                const amDriver = shiftSwap ? b.drivers[1] : b.drivers[0];
+                const pmDriver = shiftSwap ? b.drivers[0] : b.drivers[1];
+                if (restingDriverNames.has(amDriver) && restingDriverNames.has(pmDriver)) {
+                    busOffCount++;
+                }
+            });
+
+            const isSpecialHoliday = specialHolidays.includes(fullDateStr);
+            const expectedBusOffCount = isSpecialHoliday ? (buses.length - 3) : 0;
+
+            if (isSpecialHoliday) {
+                if (busOffCount !== expectedBusOffCount) {
+                    errorMessages.push(`[명절 당일 운행 오류] ${dateStr}: 명절 당일은 버스 3대만 운행해야 합니다.`);
+                }
+            } else {
+                if (dayOfWeek !== 0 && busOffCount > 0) {
+                    errorMessages.push(`[평일 운휴 오류] ${dateStr}`);
+                }
+                if (dayOfWeek !== 0 && todayOffList.length !== 3) {
+                    errorMessages.push(`[평일 휴무인원 오류] ${dateStr}`);
+                }
+                if (dayOfWeek === 0 && (busOffCount !== 2 || todayOffList.length !== 7)) {
+                    errorMessages.push(`[일요일 조건 오류] ${dateStr}`);
+                }
+            }
+        }
+
+        if (errorMessages.length > 0) {
+            alert(`⚠️ 데이터 검정 오류 발견:\n- ` + errorMessages.slice(0, 5).join('\n- '));
+        } else {
+            alert(`✨ 데이터 검정 완료: 완벽합니다!`);
+        }
+    }
+
+    function generateSchedule() {
+        if (buses.length === 0) return;
+
+        const year = parseInt(document.getElementById('yearSelect').value);
+        const month = parseInt(document.getElementById('monthSelect').value);
+        const lastDay = new Date(year, month, 0).getDate();
+
+        document.getElementById('mainTitle').innerHTML = `<span class="title-brand">대호교통</span> ${month}월 기사 배차 현황`;
+
+        const driverOffCounts = {};
+        const driverWorkCounts = {};
+        const shiftSwaps = [false, true, false, true];
+        
+        allMainDrivers.forEach(d => {
+            driverOffCounts[d.name] = 0;
+            driverWorkCounts[d.name] = 0;
+        });
+
+        const dailyData = [];
+        const weeklySpareSlot = {};
+
+        for (let day = 1; day <= lastDay; day++) {
+            const dateObj = new Date(year, month - 1, day);
+            const dayOfWeek = dateObj.getDay();
+            
+            const k1 = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const k2 = `${String(year).slice(-2)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const k3 = `${year}-${month}-${day}`;
+            const k4 = `${month}-${day}`;
+            
+            let todayOffList = dailyOffData[dateKeyNormalizer(k1)] || 
+                               dailyOffData[dateKeyNormalizer(k2)] ||
+                               dailyOffData[dateKeyNormalizer(k3)] || 
+                               dailyOffData[dateKeyNormalizer(k4)] || 
+                               [];
+
+            const weekNum = Math.floor((day - 1) / 7);
+            const shiftSwap = shiftSwaps[weekNum % shiftSwaps.length];
+
+            const restingDriverNames = new Set(todayOffList);
+            const busShifts = {};
+
+            const usedSparesToday = new Set();
+            const spareRequests = [];
+
+            buses.forEach(b => {
+                const amDriver = shiftSwap ? b.drivers[1] : b.drivers[0];
+                const pmDriver = shiftSwap ? b.drivers[0] : b.drivers[1];
+
+                let amName = amDriver;
+                let pmName = pmDriver;
+                let isBusOff = false;
+
+                if (restingDriverNames.has(amDriver) && restingDriverNames.has(pmDriver)) {
+                    isBusOff = true;
+                    driverOffCounts[amDriver]++;
+                    driverOffCounts[pmDriver]++;
+                } else {
+                    if (restingDriverNames.has(amDriver)) {
+                        driverOffCounts[amDriver]++;
+                        spareRequests.push({ busNo: b.no, slot: 'am', orig: amDriver });
+                    } else {
+                        driverWorkCounts[amDriver]++;
+                    }
+
+                    if (restingDriverNames.has(pmDriver)) {
+                        driverOffCounts[pmDriver]++;
+                        spareRequests.push({ busNo: b.no, slot: 'pm', orig: pmDriver });
+                    } else {
+                        driverWorkCounts[pmDriver]++;
+                    }
+                }
+
+                busShifts[b.no] = {
+                    am: isBusOff ? '운행안함' : amName,
+                    pm: isBusOff ? '운행안함' : pmName,
+                    amIsSpare: false,
+                    pmIsSpare: false,
+                    isBusOff
+                };
+            });
+
+            spareRequests.forEach(req => {
+                let assignedSpare = null;
+                let availableSpares = spares.filter(s => !usedSparesToday.has(s));
+                if (availableSpares.length === 0) availableSpares = spares;
+
+                let bestMatchSpare = availableSpares.find(s => weeklySpareSlot[`${weekNum}_${s}`] === req.slot);
+
+                if (bestMatchSpare) {
+                    assignedSpare = bestMatchSpare;
+                } else {
+                    let unassignedSpare = availableSpares.find(s => !weeklySpareSlot[`${weekNum}_${s}`]);
+                    if (unassignedSpare) {
+                        assignedSpare = unassignedSpare;
+                        weeklySpareSlot[`${weekNum}_${assignedSpare}`] = req.slot;
+                    } else {
+                        assignedSpare = availableSpares[0];
+                    }
+                }
+
+                if (assignedSpare) {
+                    usedSparesToday.add(assignedSpare);
+                    if (!weeklySpareSlot[`${weekNum}_${assignedSpare}`]) {
+                        weeklySpareSlot[`${weekNum}_${assignedSpare}`] = req.slot;
+                    }
+
+                    if (req.slot === 'am') {
+                        busShifts[req.busNo].am = assignedSpare;
+                        busShifts[req.busNo].amIsSpare = true;
+                    } else {
+                        busShifts[req.busNo].pm = assignedSpare;
+                        busShifts[req.busNo].pmIsSpare = true;
+                    }
+                }
+            });
+
+            dailyData.push({
+                day,
+                dayOfWeek,
+                isSunday: (dayOfWeek === 0),
+                busShifts,
+                offNames: Array.from(restingDriverNames)
+            });
+        }
+
+        currentDriverOffCounts = driverOffCounts;
+
+        const weeks = [];
+        let currentWeek = new Array(7).fill(null);
+
+        function getMonToSunIdx(dow) {
+            return dow === 0 ? 6 : dow - 1;
+        }
+
+        dailyData.forEach(dData => {
+            const idx = getMonToSunIdx(dData.dayOfWeek);
+            currentWeek[idx] = dData;
+
+            if (idx === 6) {
+                weeks.push(currentWeek);
+                currentWeek = new Array(7).fill(null);
+            }
+        });
+
+        if (currentWeek.some(d => d !== null)) {
+            weeks.push(currentWeek);
+        }
+
+        currentScheduleWeeks = weeks;
+
+        renderWeeklySchedule(weeks, month);
+        renderStats(driverOffCounts, driverWorkCounts, lastDay);
+    }
+
+    function renderWeeklySchedule(weeks, month) {
+        const dayNames = ['월', '화', '수', '목', '금', '토', '일'];
+        const container = document.getElementById('weeklyScheduleContainer');
+        container.innerHTML = '';
+
+        weeks.forEach((weekData, wIdx) => {
+            const activeDays = weekData.filter(d => d !== null);
+            if (activeDays.length === 0) return;
+
+            const startDay = activeDays[0].day;
+            const endDay = activeDays[activeDays.length - 1].day;
+
+            const weekSection = document.createElement('div');
+            weekSection.className = 'week-section';
+
+            weekSection.innerHTML = `
+                <div class="week-header">
+                    <span>📌 ${wIdx + 1}주차 (${month}월 ${startDay}일 ~ ${endDay}일)</span>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr class="header-row-1"></tr>
+                            <tr class="header-row-2"></tr>
+                        </thead>
+                        <tbody class="week-body"></tbody>
+                    </table>
+                </div>
+            `;
+
+            const trHeader1 = weekSection.querySelector('.header-row-1');
+            const trHeader2 = weekSection.querySelector('.header-row-2');
+            const tbody = weekSection.querySelector('.week-body');
+
+            trHeader1.innerHTML = '<th class="bus-header" rowspan="2">버스No</th>';
+
+            weekData.forEach((dData, i) => {
+                const dayLabel = dayNames[i];
+                let cls = '';
+                if (i === 5) cls = 'sat';
+                else if (i === 6) cls = 'sun';
+
+                if (dData) {
+                    trHeader1.innerHTML += `<th colspan="2" class="${cls} day-end">${dData.day}(${dayLabel})</th>`;
+                } else {
+                    trHeader1.innerHTML += `<th colspan="2" class="empty-header day-end">${dayLabel}</th>`;
+                }
+
+                let subCls = 'sub-header';
+                if (i === 5) subCls += ' sat';
+                else if (i === 6) subCls += ' sun';
+
+                trHeader2.innerHTML += `<th class="${subCls}">오전</th><th class="${subCls} day-end">오후</th>`;
+            });
+
+            buses.forEach(b => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td class="bus-header">${b.no}</td>`;
+
+                weekData.forEach(dData => {
+                    if (!dData) {
+                        tr.innerHTML += `<td colspan="2" class="empty-cell day-end"></td>`;
+                    } else {
+                        const shift = dData.busShifts[b.no];
+                        if (shift.isBusOff) {
+                            tr.innerHTML += `<td colspan="2" class="bus-off-cell day-end">운행안함</td>`;
+                        } else {
+                            const amCls = shift.amIsSpare ? 'spare-driver' : '';
+                            const pmCls = shift.pmIsSpare ? 'spare-driver' : '';
+                            tr.innerHTML += `<td class="${amCls}">${shift.am}</td>`;
+                            tr.innerHTML += `<td class="${pmCls} day-end">${shift.pm}</td>`;
+                        }
+                    }
+                });
+
+                tbody.appendChild(tr);
+            });
+
+            const trOff = document.createElement('tr');
+            trOff.className = 'off-summary-row';
+            trOff.innerHTML = `<td class="bus-header" style="background:#e7f1ff; color:#0d6efd;">휴무</td>`;
+
+            weekData.forEach(dData => {
+                if (!dData) {
+                    trOff.innerHTML += `<td colspan="2" class="empty-cell day-end"></td>`;
+                } else {
+                    const namesFormatted = dData.offNames.map(n => `<span class="off-driver">${n}</span>`).join(', ');
+                    trOff.innerHTML += `<td colspan="2" class="off-summary-cell day-end">${namesFormatted || '-'}</td>`;
+                }
+            });
+
+            tbody.appendChild(trOff);
+            container.appendChild(weekSection);
+        });
+    }
+
+    function renderStats(offCounts, workCounts, totalDays) {
+        const grid = document.getElementById('statsGrid');
+        grid.innerHTML = '';
+
+        Object.keys(offCounts).forEach(name => {
+            const off = offCounts[name];
+            const work = workCounts[name];
+            const card = document.createElement('div');
+            card.className = 'stat-card';
+            card.innerHTML = `
+                <strong>${name}</strong>
+                근무: <span style="color:#0d6efd; font-weight:bold;">${work}일</span> / 휴무: ${off}일
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    async function saveAsImage() {
+        if (typeof html2canvas === 'undefined') return;
+        const month = document.getElementById('monthSelect').value;
+        const target = document.getElementById('captureArea');
+        const topControls = target.querySelector('.top-controls');
+        const infoBox = document.getElementById('infoBox');
+
+        topControls.style.display = 'none';
+        infoBox.style.display = 'none';
+
+        try {
+            const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+            canvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.download = `대호교통_${month}월_배차현황.png`;
+                a.href = url;
+                a.click();
+                URL.revokeObjectURL(url);
+            }, 'image/png');
+        } finally {
+            topControls.style.display = 'flex';
+            infoBox.style.display = 'block';
+        }
+    }
+
+    function saveAsExcel() {
+        if (typeof XLSX === 'undefined') return;
+        const month = document.getElementById('monthSelect').value;
+        const excelData = [];
+        excelData.push([`대호교통 ${month}월 기사별 배차현황`]);
+        excelData.push([]);
+
+        currentScheduleWeeks.forEach((weekData, wIdx) => {
+            const activeDays = weekData.filter(d => d !== null);
+            excelData.push([`📌 ${wIdx + 1}주차`]);
+            
+            const rowHeader1 = ['버스No'];
+            ['월','화','수','목','금','토','일'].forEach((l, i) => {
+                const d = weekData[i];
+                rowHeader1.push(d ? `${d.day}일` : l, '');
+            });
+            excelData.push(rowHeader1);
+
+            const rowHeader2 = [''];
+            for(let i=0; i<7; i++) rowHeader2.push('오전', '오후');
+            excelData.push(rowHeader2);
+
+            buses.forEach(b => {
+                const rowBus = [b.no];
+                weekData.forEach(dData => {
+                    if (!dData) rowBus.push('', '');
+                    else {
+                        const shift = dData.busShifts[b.no];
+                        rowBus.push(shift.isBusOff ? '운행안함' : shift.am, shift.isBusOff ? '' : shift.pm);
+                    }
+                });
+                excelData.push(rowBus);
+            });
+            excelData.push([]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(excelData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, `${month}월 배차현황`);
+        XLSX.writeFile(wb, `대호교통_${month}월_배차현황.xlsx`);
+    }
+</script>
+
+</body>
+</html>
